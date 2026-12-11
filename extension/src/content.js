@@ -527,7 +527,7 @@
       const value = `/${res.ipa}/`;
       play.perWord = Array.isArray(res.perWord) && res.perWord.length === play.words.length ? res.perWord : null;
       play.ipaApprox = !!res.approximate;
-      ui.ipaEl.title = res.approximate ? 'Transcripción aproximada (generada por reglas)' : res.source === 'dictionary' ? 'Fuente: Free Dictionary API' : 'Fuente: backend';
+      ui.ipaEl.title = res.approximate ? 'Transcripción aproximada (≈): tomada de los fonemas de la voz' : 'Fuente: diccionario incluido (CMUdict)';
       ui.ipaEl.dataset.value = value;
       ui.ipaEl.classList.remove('is-muted');
       ui.ipaEl.textContent = value + (res.approximate ? '  ≈' : '');

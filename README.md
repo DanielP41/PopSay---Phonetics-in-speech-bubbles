@@ -23,7 +23,7 @@ There are two ways to use it, and both share the same core:
 | How to trigger it | `Alt+Shift+P` on a selection, or the small blue icon that appears when you select with the mouse | Select text, press `Alt+Shift+P`, or right-click › *Pronunciar* |
 | Engine | Kokoro fp32 on ONNX Runtime (native CPU) | Kokoro int8 on ONNX Runtime Web (multithreaded WebAssembly) |
 | Highlighting | Word + syllable, in text and IPA | Word + syllable, in text and IPA |
-| Size | ~385 MB zipped | ~73 MB |
+| Size | ~367 MB zipped | ~69 MB |
 
 ```
 popsay/
@@ -131,6 +131,10 @@ Time to first sound in the desktop app, measured on a 2-core CPU (a typical lapt
 ## Optional backend
 
 `backend/` is a FastAPI service with `/tts` (Azure, OpenAI or ElevenLabs, with a Redis cache) and `/ipa`. **You do not need it**: it is only useful if you want cloud voices. See `backend/.env.example`.
+
+## Privacy
+
+PopSay has no accounts, analytics or ads, and with the built-in voice no text leaves your computer. Details (in Spanish) in [PRIVACY.md](PRIVACY.md).
 
 ## License
 

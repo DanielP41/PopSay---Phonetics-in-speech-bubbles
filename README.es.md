@@ -20,7 +20,8 @@ Hay dos formas de usarla, y las dos comparten el mismo núcleo:
 | Instalación | Ninguna: descomprimís y abrís `PopSay.exe` (sirve desde un pendrive) | Cargar la carpeta o el zip |
 | Cómo se activa | `Alt+Shift+P` sobre una selección, o el iconito azul que aparece al seleccionar con el mouse | Al seleccionar texto, con `Alt+Shift+P` o con clic derecho › *Pronunciar* |
 | Motor | Kokoro fp32 con ONNX Runtime (CPU, nativo) | Kokoro int8 con ONNX Runtime Web (WebAssembly, multihilo) |
-| Tamaño | ~370 MB comprimida | ~70 MB |
+| Resaltado | Palabra y sílaba, en el texto y en el IPA | Palabra y sílaba, en el texto y en el IPA |
+| Tamaño | ~367 MB comprimida | ~69 MB |
 
 ```
 popsay/
@@ -127,6 +128,10 @@ Tiempo hasta el primer sonido en la app de escritorio, medido en una CPU de 2 n�
 ## Backend opcional
 
 `backend/` es un servicio FastAPI con `/tts` (Azure, OpenAI o ElevenLabs, con caché en Redis) e `/ipa`. **No hace falta para nada**: sólo sirve si querés voces en la nube. Ver `backend/.env.example`.
+
+## Privacidad
+
+PopSay no tiene cuentas, analítica ni publicidad, y con la voz incluida el texto no sale de tu computadora. Detalle en [PRIVACY.md](PRIVACY.md).
 
 ## Licencia
 

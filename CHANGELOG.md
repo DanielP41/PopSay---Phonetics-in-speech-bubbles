@@ -2,6 +2,17 @@
 
 Los cambios de cada versión de PopSay. Las versiones siguen [SemVer](https://semver.org/lang/es/).
 
+## Sin publicar
+
+### Arreglos
+- **El portapapeles vuelve intacto.** Para leer la selección de otro programa, la app copia con Ctrl+C y después devuelve lo que había. Antes sólo lo devolvía si era texto plano: si tenías copiado algo de Word, Excel o el navegador (texto con formato), una imagen o un archivo, se perdía. Ahora se guarda y se restaura todo, y la restauración no se anota de nuevo en el historial de Windows (Win+V).
+- En la extensión, el aviso sobre la transcripción decía "Fuente: backend" aunque viniera del diccionario incluido.
+
+### Proyecto
+- Política de privacidad al día: cubre la app de escritorio y ya no menciona la Free Dictionary API, que no se usa.
+- Los READMEs muestran los tamaños reales de las descargas.
+- Prueba en un Windows real (GitHub Actions) que verifica que el portapapeles vuelva igual.
+
 ## 1.6.0 — 2026-11-10
 
 ### Nuevo
