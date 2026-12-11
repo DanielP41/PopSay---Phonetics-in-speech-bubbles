@@ -2,7 +2,7 @@
 
 Los cambios de cada versión de PopSay. Las versiones siguen [SemVer](https://semver.org/lang/es/).
 
-## Sin publicar
+## 1.6.1 — 2026-12-11
 
 ### Arreglos
 - **El portapapeles vuelve intacto.** Para leer la selección de otro programa, la app copia con Ctrl+C y después devuelve lo que había. Antes sólo lo devolvía si era texto plano: si tenías copiado algo de Word, Excel o el navegador (texto con formato), una imagen o un archivo, se perdía. Ahora se guarda y se restaura todo, y la restauración no se anota de nuevo en el historial de Windows (Win+V).
