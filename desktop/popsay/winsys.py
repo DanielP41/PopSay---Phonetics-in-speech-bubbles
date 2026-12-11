@@ -97,6 +97,18 @@ if IS_WIN:
     kernel32.GlobalLock.restype = W.LPVOID
     kernel32.GlobalUnlock.argtypes = [W.HGLOBAL]
     kernel32.GlobalFree.argtypes = [W.HGLOBAL]
+    kernel32.GlobalSize.argtypes = [W.HGLOBAL]
+    kernel32.GlobalSize.restype = ctypes.c_size_t
+    user32.EnumClipboardFormats.argtypes = [W.UINT]
+    user32.EnumClipboardFormats.restype = W.UINT
+    user32.RegisterClipboardFormatW.argtypes = [W.LPCWSTR]
+    user32.RegisterClipboardFormatW.restype = W.UINT
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+    gdi32.GetEnhMetaFileBits.argtypes = [W.HANDLE, W.UINT, ctypes.c_void_p]
+    gdi32.GetEnhMetaFileBits.restype = W.UINT
+    gdi32.SetEnhMetaFileBits.argtypes = [W.UINT, ctypes.c_void_p]
+    gdi32.SetEnhMetaFileBits.restype = W.HANDLE
+    gdi32.DeleteEnhMetaFile.argtypes = [W.HANDLE]
     kernel32.GetModuleHandleW.argtypes = [W.LPCWSTR]
     kernel32.GetModuleHandleW.restype = W.HMODULE
     kernel32.CreateMutexW.argtypes = [W.LPVOID, W.BOOL, W.LPCWSTR]
@@ -107,6 +119,9 @@ if IS_WIN:
     kernel32.CloseHandle.argtypes = [W.HANDLE]
 
     CF_UNICODETEXT = 13
+    CF_ENHMETAFILE = 14
+    # Formatos que son handles de GDI (no memoria global): Windows los sintetiza a partir de CF_DIB y CF_ENHMETAFILE.
+    _HANDLE_FORMATS = {2, 3, 9, 0x80, 0x82, 0x83, 0x8E}
     GMEM_MOVEABLE = 0x0002
     INPUT_KEYBOARD = 1
     KEYEVENTF_KEYUP = 0x0002
@@ -230,15 +245,95 @@ def set_clipboard_text(text: str) -> bool:
         user32.CloseClipboard()
 
 
-def _clipboard_is_text_only() -> bool:
-    """True si el portapapeles está vacío o sólo tiene texto (así podemos restaurarlo sin pérdidas)."""
-    if not _open_clipboard():
-        return False
+CLIPBOARD_MAX_BYTES = 64 * 1024 * 1024
+
+
+def snapshot_clipboard(max_bytes: int = CLIPBOARD_MAX_BYTES) -> list[tuple[int, bytes]] | None:
+    """Copia de todo lo que hay en el portapapeles (texto, texto con formato, imágenes, archivos...).
+
+    Devuelve una lista (formato, bytes), vacía si el portapapeles estaba vacío, o None si no se pudo abrir.
+    Los formatos que pasan de max_bytes en total quedan afuera.
+    """
+    if not IS_WIN or not _open_clipboard():
+        return None
+    out: list[tuple[int, bytes]] = []
+    total = 0
     try:
-        n = user32.CountClipboardFormats()
-        return n == 0 or bool(user32.IsClipboardFormatAvailable(CF_UNICODETEXT)) and n <= 4
+        fmt = user32.EnumClipboardFormats(0)
+        while fmt:
+            data = _read_format(fmt)
+            if data is not None:
+                if total + len(data) > max_bytes:
+                    log.warning("Portapapeles muy grande: no guardo el formato %s (%d bytes)", fmt, len(data))
+                else:
+                    out.append((fmt, data))
+                    total += len(data)
+            fmt = user32.EnumClipboardFormats(fmt)
     finally:
         user32.CloseClipboard()
+    return out
+
+
+def _read_format(fmt: int) -> bytes | None:
+    if fmt in _HANDLE_FORMATS or 0x200 <= fmt <= 0x3FF:  # privados y objetos GDI: no son memoria global
+        return None
+    h = user32.GetClipboardData(fmt)
+    if not h:
+        return None
+    if fmt == CF_ENHMETAFILE:
+        n = gdi32.GetEnhMetaFileBits(h, 0, None)
+        if not n:
+            return None
+        buf = ctypes.create_string_buffer(n)
+        return buf.raw if gdi32.GetEnhMetaFileBits(h, n, buf) else None
+    size = kernel32.GlobalSize(h)
+    p = kernel32.GlobalLock(h) if size else None
+    if not p:
+        return None
+    try:
+        return ctypes.string_at(p, size)
+    finally:
+        kernel32.GlobalUnlock(h)
+
+
+def restore_clipboard(snapshot: list[tuple[int, bytes]]) -> bool:
+    """Vuelve a poner en el portapapeles lo que guardó snapshot_clipboard()."""
+    if not IS_WIN or not _open_clipboard():
+        return False
+    ok = True
+    try:
+        user32.EmptyClipboard()
+        for fmt, data in snapshot:
+            ok &= _write_format(fmt, data)
+        if snapshot:
+            # Para que el historial de Windows (Win+V) no lo anote como algo copiado de nuevo.
+            exclude = user32.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing")
+            if exclude:
+                _write_format(exclude, b"\0\0\0\0")
+    finally:
+        user32.CloseClipboard()
+    return ok
+
+
+def _write_format(fmt: int, data: bytes) -> bool:
+    if fmt == CF_ENHMETAFILE:
+        h = gdi32.SetEnhMetaFileBits(len(data), data)
+        if h and user32.SetClipboardData(fmt, h):
+            return True
+        if h:
+            gdi32.DeleteEnhMetaFile(h)
+        return False
+    h = kernel32.GlobalAlloc(GMEM_MOVEABLE, max(1, len(data)))
+    if not h:
+        return False
+    p = kernel32.GlobalLock(h)
+    if p and data:
+        ctypes.memmove(p, data, len(data))
+    kernel32.GlobalUnlock(h)
+    if user32.SetClipboardData(fmt, h):
+        return True  # el sistema es dueño de h a partir de acá
+    kernel32.GlobalFree(h)
+    return False
 
 
 def _send_ctrl_c() -> None:
@@ -271,8 +366,9 @@ def copy_selection(timeout: float = 0.6) -> tuple[str | None, str]:
         return get_clipboard_text(), "clipboard"
 
     _wait_modifiers_released()
-    restorable = _clipboard_is_text_only()
-    previous = get_clipboard_text() if restorable else None
+    saved = snapshot_clipboard()
+    if saved is None:
+        log.warning("No pude leer el portapapeles antes de copiar: no lo voy a poder restaurar")
     before = user32.GetClipboardSequenceNumber()
     _send_ctrl_c()
 
@@ -280,15 +376,11 @@ def copy_selection(timeout: float = 0.6) -> tuple[str | None, str]:
     while time.monotonic() < end and user32.GetClipboardSequenceNumber() == before:
         time.sleep(0.015)
     if user32.GetClipboardSequenceNumber() == before:
-        return None, "none"  # no había nada seleccionado
+        return None, "none"  # no había nada seleccionado: el portapapeles quedó como estaba
     time.sleep(0.03)  # algunas apps escriben el portapapeles en varios pasos
     text = get_clipboard_text()
-    if restorable:
-        if previous is not None:
-            set_clipboard_text(previous)
-        elif _open_clipboard():
-            user32.EmptyClipboard()
-            user32.CloseClipboard()
+    if saved is not None and not restore_clipboard(saved):
+        log.warning("Restauré el portapapeles sólo en parte")
     return text, "selection"
 
 

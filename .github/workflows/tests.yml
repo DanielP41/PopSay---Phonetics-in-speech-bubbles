@@ -42,3 +42,13 @@ jobs:
         run: |
           npm ci
           npm test
+
+  windows-clipboard:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Portapapeles intacto después de copiar
+        run: python tools/check_clipboard_win.py
